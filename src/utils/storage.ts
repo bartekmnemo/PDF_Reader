@@ -1,9 +1,15 @@
-import type { LibraryDocumentMeta, ReaderPreferences, ReadingProgress } from '../types/reader';
+import type {
+  DocumentAnnotations,
+  LibraryDocumentMeta,
+  ReaderPreferences,
+  ReadingProgress,
+} from '../types/reader';
 import { DEFAULT_PREFERENCES } from './themes';
 
 const PREFS_KEY = 'folio_preferences_v1';
 const PROGRESS_KEY = 'folio_progress_v1';
 const LIBRARY_KEY = 'folio_library_meta_v1';
+const ANNOTATIONS_KEY = 'folio_annotations_v1';
 const IDB_NAME = 'folio_pdf_store_v1';
 const IDB_STORE = 'pdfs';
 const MAX_STORED_DOCS = 12;
@@ -26,8 +32,13 @@ export function loadPreferences(): ReaderPreferences {
     return {
       ...DEFAULT_PREFERENCES,
       ...parsed,
-      readerFontSize: clampNumber(parsed.readerFontSize ?? DEFAULT_PREFERENCES.readerFontSize, 15, 24),
-      readerLineHeight: clampNumber(parsed.readerLineHeight ?? DEFAULT_PREFERENCES.readerLineHeight, 1.5, 2.0),
+      readerFontSize: clampNumber(parsed.readerFontSize ?? DEFAULT_PREFERENCES.readerFontSize, 14, 28),
+      readerLineHeight: clampNumber(parsed.readerLineHeight ?? DEFAULT_PREFERENCES.readerLineHeight, 1.4, 2.2),
+      readerLetterSpacing: clampNumber(
+        parsed.readerLetterSpacing ?? DEFAULT_PREFERENCES.readerLetterSpacing,
+        -0.01,
+        0.06
+      ),
     };
   } catch {
     return { ...DEFAULT_PREFERENCES };
@@ -236,6 +247,33 @@ export async function clearAllLocalLibrary(): Promise<void> {
   }
   for (const doc of docs) {
     await deletePdfBinary(doc.id);
+  }
+}
+
+export function loadDocumentAnnotations(docId: string): DocumentAnnotations {
+  try {
+    const raw = localStorage.getItem(ANNOTATIONS_KEY);
+    if (!raw) return { bookmarks: [], highlights: [] };
+    const map = JSON.parse(raw) as Record<string, DocumentAnnotations>;
+    const entry = map[docId];
+    if (!entry) return { bookmarks: [], highlights: [] };
+    return {
+      bookmarks: Array.isArray(entry.bookmarks) ? entry.bookmarks : [],
+      highlights: Array.isArray(entry.highlights) ? entry.highlights : [],
+    };
+  } catch {
+    return { bookmarks: [], highlights: [] };
+  }
+}
+
+export function saveDocumentAnnotations(docId: string, annotations: DocumentAnnotations): void {
+  try {
+    const raw = localStorage.getItem(ANNOTATIONS_KEY);
+    const map = raw ? (JSON.parse(raw) as Record<string, DocumentAnnotations>) : {};
+    map[docId] = annotations;
+    localStorage.setItem(ANNOTATIONS_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore quota errors
   }
 }
 

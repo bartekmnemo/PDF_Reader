@@ -1,6 +1,15 @@
 import React, { useEffect, useRef } from 'react';
 import { FileImage } from 'lucide-react';
-import type { PageTextData, ReaderColumnWidth, ReaderFontFamily } from '../types/reader';
+import type {
+  PageTextData,
+  ReaderColumnWidth,
+  ReaderFontFamily,
+  ReaderFontWeight,
+  ReaderParagraphSpacing,
+  ReaderTextAlign,
+  TextHighlight,
+} from '../types/reader';
+import { HIGHLIGHT_COLOR_META } from '../utils/annotations';
 
 interface ReaderReflowViewProps {
   pages: PageTextData[];
@@ -8,8 +17,13 @@ interface ReaderReflowViewProps {
   isIndexing: boolean;
   fontFamily: ReaderFontFamily;
   fontSize: number;
+  fontWeight: ReaderFontWeight;
   lineHeight: number;
+  letterSpacing: number;
+  textAlign: ReaderTextAlign;
+  paragraphSpacing: ReaderParagraphSpacing;
   columnWidth: ReaderColumnWidth;
+  highlights: TextHighlight[];
   searchQuery: string;
   activeMatchPage: number | null;
   activeMatchIndexOnPage: number | null;
@@ -18,55 +32,107 @@ interface ReaderReflowViewProps {
 }
 
 const COLUMN_WIDTH_CLASS: Record<ReaderColumnWidth, string> = {
-  narrow: 'max-w-[56ch]',
+  narrow: 'max-w-[54ch]',
   medium: 'max-w-[68ch]',
   wide: 'max-w-[82ch]',
+  full: 'max-w-[112ch]',
+};
+
+const PARAGRAPH_SPACING_CLASS: Record<ReaderParagraphSpacing, string> = {
+  compact: 'space-y-2.5',
+  normal: 'space-y-4',
+  relaxed: 'space-y-6',
 };
 
 const FONT_FAMILY_STYLE: Record<ReaderFontFamily, string> = {
   serif: 'var(--font-serif)',
+  lora: 'var(--font-lora)',
   sans: 'var(--font-sans)',
+  atkinson: 'var(--font-atkinson)',
   mono: 'var(--font-mono)',
 };
 
-function renderHighlightedText(
+function renderWithSearchOrHighlights(
   text: string,
   query: string,
+  pageHighlights: TextHighlight[],
   isTargetPage: boolean,
   activeIndexOnPage: number | null,
   pageMatchCounterRef: { count: number }
 ): React.ReactNode {
   const trimmed = query.trim();
-  if (trimmed.length < 2) return text;
+
+  // Priority 1: Active search query matches
+  if (trimmed.length >= 2) {
+    const lowerText = text.toLocaleLowerCase('pl');
+    const lowerQuery = trimmed.toLocaleLowerCase('pl');
+    const parts: React.ReactNode[] = [];
+    let cursor = 0;
+    let matchIdx = lowerText.indexOf(lowerQuery, cursor);
+
+    if (matchIdx === -1) return text;
+
+    while (matchIdx !== -1) {
+      if (matchIdx > cursor) {
+        parts.push(text.slice(cursor, matchIdx));
+      }
+      const currentMatchNumber = pageMatchCounterRef.count;
+      pageMatchCounterRef.count += 1;
+      const isActive = isTargetPage && activeIndexOnPage === currentMatchNumber;
+
+      parts.push(
+        <mark
+          key={`${matchIdx}-${currentMatchNumber}`}
+          data-active-match={isActive ? 'true' : undefined}
+          className={isActive ? 'folio-reader-mark folio-reader-mark-active' : 'folio-reader-mark'}
+        >
+          {text.slice(matchIdx, matchIdx + trimmed.length)}
+        </mark>
+      );
+
+      cursor = matchIdx + trimmed.length;
+      matchIdx = lowerText.indexOf(lowerQuery, cursor);
+    }
+
+    if (cursor < text.length) {
+      parts.push(text.slice(cursor));
+    }
+    return parts;
+  }
+
+  // Priority 2: Saved user highlights on this page
+  if (pageHighlights.length === 0) return text;
 
   const lowerText = text.toLocaleLowerCase('pl');
-  const lowerQuery = trimmed.toLocaleLowerCase('pl');
+  const spans: { start: number; end: number; hl: TextHighlight }[] = [];
+
+  for (const hl of pageHighlights) {
+    const needle = hl.text.trim().toLocaleLowerCase('pl');
+    if (needle.length < 3) continue;
+    const idx = lowerText.indexOf(needle);
+    if (idx !== -1) {
+      spans.push({ start: idx, end: idx + needle.length, hl });
+    }
+  }
+
+  if (spans.length === 0) return text;
+
+  spans.sort((a, b) => a.start - b.start);
   const parts: React.ReactNode[] = [];
   let cursor = 0;
-  let matchIdx = lowerText.indexOf(lowerQuery, cursor);
 
-  if (matchIdx === -1) return text;
-
-  while (matchIdx !== -1) {
-    if (matchIdx > cursor) {
-      parts.push(text.slice(cursor, matchIdx));
+  for (const span of spans) {
+    if (span.start < cursor) continue;
+    if (span.start > cursor) {
+      parts.push(text.slice(cursor, span.start));
     }
-    const currentMatchNumber = pageMatchCounterRef.count;
-    pageMatchCounterRef.count += 1;
-    const isActive = isTargetPage && activeIndexOnPage === currentMatchNumber;
-
+    const cls = HIGHLIGHT_COLOR_META[span.hl.color]?.className ?? 'folio-hl-amber';
     parts.push(
-      <mark
-        key={`${matchIdx}-${currentMatchNumber}`}
-        data-active-match={isActive ? 'true' : undefined}
-        className={isActive ? 'folio-reader-mark folio-reader-mark-active' : 'folio-reader-mark'}
-      >
-        {text.slice(matchIdx, matchIdx + trimmed.length)}
+      <mark key={span.hl.id} className={cls} title={span.hl.note || undefined}>
+        {text.slice(span.start, span.end)}
       </mark>
     );
-
-    cursor = matchIdx + trimmed.length;
-    matchIdx = lowerText.indexOf(lowerQuery, cursor);
+    cursor = span.end;
   }
 
   if (cursor < text.length) {
@@ -81,8 +147,13 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = ({
   isIndexing,
   fontFamily,
   fontSize,
+  fontWeight,
   lineHeight,
+  letterSpacing,
+  textAlign,
+  paragraphSpacing,
   columnWidth,
+  highlights,
   searchQuery,
   activeMatchPage,
   activeMatchIndexOnPage,
@@ -135,7 +206,10 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = ({
       style={{
         fontFamily: FONT_FAMILY_STYLE[fontFamily],
         fontSize: `${fontSize}px`,
+        fontWeight,
         lineHeight,
+        letterSpacing: `${letterSpacing}em`,
+        textAlign,
       }}
     >
       {pages.length === 0 && isIndexing && (
@@ -152,6 +226,7 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = ({
 
       {pages.map((pageData) => {
         const isTargetPage = activeMatchPage === pageData.page;
+        const pageHighlights = highlights.filter((h) => h.page === pageData.page);
         const counterRef = { count: 0 };
 
         return (
@@ -161,7 +236,7 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = ({
             data-page-number={pageData.page}
             className="mb-12 scroll-mt-8 border-b border-[var(--border)] pb-10 last:border-b-0"
           >
-            <div className="mb-6 flex items-center justify-between font-sans text-xs text-[var(--muted)]">
+            <div className="mb-6 flex items-center justify-between font-sans text-xs text-[var(--muted)] text-left tracking-normal font-normal">
               <span className="font-mono tabular-nums">
                 Strona {pageData.page} z {totalPages}
               </span>
@@ -175,7 +250,7 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = ({
             </div>
 
             {pageData.blocks.length === 0 ? (
-              <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 font-sans text-sm text-[var(--fg-secondary)]">
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 font-sans text-sm text-[var(--fg-secondary)] text-left tracking-normal font-normal">
                 <div className="flex items-start gap-3">
                   <FileImage className="mt-0.5 h-4 w-4 shrink-0 text-[var(--muted)]" aria-hidden="true" />
                   <div>
@@ -197,11 +272,12 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="space-y-4 text-[var(--fg)]">
+              <div className={`${PARAGRAPH_SPACING_CLASS[paragraphSpacing]} text-[var(--fg)]`}>
                 {pageData.blocks.map((block) => {
-                  const content = renderHighlightedText(
+                  const content = renderWithSearchOrHighlights(
                     block.text,
                     searchQuery,
+                    pageHighlights,
                     isTargetPage,
                     activeMatchIndexOnPage,
                     counterRef
@@ -211,7 +287,7 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = ({
                     return (
                       <h1
                         key={block.id}
-                        className="mt-2 mb-3 text-[1.45em] font-bold leading-[1.25] tracking-tight text-[var(--fg)] [text-wrap:balance]"
+                        className="mt-2 mb-3 text-left text-[1.45em] font-bold leading-[1.25] tracking-tight text-[var(--fg)] [text-wrap:balance]"
                       >
                         {content}
                       </h1>
@@ -221,7 +297,7 @@ export const ReaderReflowView: React.FC<ReaderReflowViewProps> = ({
                     return (
                       <h2
                         key={block.id}
-                        className="mt-5 mb-2 text-[1.15em] font-semibold leading-[1.35] text-[var(--fg-secondary)]"
+                        className="mt-5 mb-2 text-left text-[1.15em] font-semibold leading-[1.35] text-[var(--fg-secondary)]"
                       >
                         {content}
                       </h2>

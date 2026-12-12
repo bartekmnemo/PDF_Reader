@@ -4,20 +4,57 @@ export type PageColorMode = 'themed' | 'soft-dim' | 'original';
 
 export type ReadingMode = 'original' | 'reader';
 
-export type ReaderFontFamily = 'serif' | 'sans' | 'mono';
+export type PageLayoutMode = 'single' | 'spread';
 
-export type ReaderColumnWidth = 'narrow' | 'medium' | 'wide';
+export type ReaderFontFamily = 'serif' | 'lora' | 'sans' | 'atkinson' | 'mono';
 
-export type SidebarTab = 'outline' | 'search';
+export type ReaderColumnWidth = 'narrow' | 'medium' | 'wide' | 'full';
+
+export type ReaderTextAlign = 'left' | 'justify';
+
+export type ReaderFontWeight = 400 | 500 | 600;
+
+export type ReaderParagraphSpacing = 'compact' | 'normal' | 'relaxed';
+
+export type SidebarTab = 'outline' | 'search' | 'notes';
+
+export type HighlightColor = 'amber' | 'mint' | 'sky' | 'rose';
 
 export interface ReaderPreferences {
   theme: ThemeId;
   pageColorMode: PageColorMode;
+  pageLayout: PageLayoutMode;
+  cropMargins: boolean;
   smartCopy: boolean;
   readerFont: ReaderFontFamily;
-  readerFontSize: number; // 15..24
-  readerLineHeight: number; // 1.5..2.0
+  readerFontSize: number; // 14..28
+  readerLineHeight: number; // 1.4..2.2
+  readerLetterSpacing: number; // -0.01..0.06 (em)
+  readerFontWeight: ReaderFontWeight;
+  readerTextAlign: ReaderTextAlign;
+  readerParagraphSpacing: ReaderParagraphSpacing;
   readerColumnWidth: ReaderColumnWidth;
+}
+
+export interface PageBookmark {
+  id: string;
+  page: number;
+  label: string;
+  createdAt: number;
+}
+
+export interface TextHighlight {
+  id: string;
+  page: number;
+  text: string;
+  note: string;
+  color: HighlightColor;
+  createdAt: number;
+}
+
+export interface DocumentAnnotations {
+  bookmarks: PageBookmark[];
+  highlights: TextHighlight[];
 }
 
 export interface ReadingProgress {

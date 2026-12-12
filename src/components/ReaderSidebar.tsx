@@ -1,6 +1,24 @@
 import React, { useEffect, useRef } from 'react';
-import { ChevronDown, ChevronUp, List, Search, X } from 'lucide-react';
-import type { OutlineNode, SearchMatch, SidebarTab } from '../types/reader';
+import {
+  Bookmark,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  Download,
+  Highlighter,
+  List,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react';
+import type {
+  OutlineNode,
+  PageBookmark,
+  SearchMatch,
+  SidebarTab,
+  TextHighlight,
+} from '../types/reader';
+import { HIGHLIGHT_COLOR_META } from '../utils/annotations';
 
 interface ReaderSidebarProps {
   isOpen: boolean;
@@ -8,6 +26,8 @@ interface ReaderSidebarProps {
   outline: OutlineNode[];
   totalPages: number;
   currentPage: number;
+  bookmarks: PageBookmark[];
+  highlights: TextHighlight[];
   searchQuery: string;
   searchMatches: SearchMatch[];
   activeMatchIndex: number;
@@ -20,6 +40,13 @@ interface ReaderSidebarProps {
   onSelectMatch: (index: number) => void;
   onNextMatch: () => void;
   onPrevMatch: () => void;
+  onToggleBookmark: (page: number) => void;
+  onUpdateBookmarkLabel: (id: string, label: string) => void;
+  onRemoveBookmark: (id: string) => void;
+  onUpdateHighlightNote: (id: string, note: string) => void;
+  onRemoveHighlight: (id: string) => void;
+  onExportMarkdown: () => void;
+  onCopyMarkdown: () => void;
 }
 
 const OutlineList: React.FC<{
@@ -75,6 +102,8 @@ export const ReaderSidebar: React.FC<ReaderSidebarProps> = ({
   outline,
   totalPages,
   currentPage,
+  bookmarks,
+  highlights,
   searchQuery,
   searchMatches,
   activeMatchIndex,
@@ -87,6 +116,13 @@ export const ReaderSidebar: React.FC<ReaderSidebarProps> = ({
   onSelectMatch,
   onNextMatch,
   onPrevMatch,
+  onToggleBookmark,
+  onUpdateBookmarkLabel,
+  onRemoveBookmark,
+  onUpdateHighlightNote,
+  onRemoveHighlight,
+  onExportMarkdown,
+  onCopyMarkdown,
 }) => {
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -101,6 +137,9 @@ export const ReaderSidebar: React.FC<ReaderSidebarProps> = ({
 
   if (!isOpen) return null;
 
+  const totalAnnotations = bookmarks.length + highlights.length;
+  const currentPageBookmarked = bookmarks.some((b) => b.page === currentPage);
+
   return (
     <>
       {/* Mobile backdrop */}
@@ -111,36 +150,36 @@ export const ReaderSidebar: React.FC<ReaderSidebarProps> = ({
       />
 
       <aside
-        aria-label="Panel nawigacji i wyszukiwania"
-        className="fixed inset-y-0 left-0 z-40 flex w-[280px] shrink-0 flex-col border-r border-[var(--border)] bg-[var(--surface)] lg:static lg:z-auto lg:w-[272px]"
+        aria-label="Panel nawigacji, wyszukiwania i notatek"
+        className="fixed inset-y-0 left-0 z-40 flex w-[290px] shrink-0 flex-col border-r border-[var(--border)] bg-[var(--surface)] lg:static lg:z-auto lg:w-[288px]"
       >
-        {/* Tabs header */}
+        {/* 3-Tab Header */}
         <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-3 py-2.5">
           <div
             role="tablist"
             aria-label="Sekcje panelu bocznego"
-            className="flex flex-1 items-center gap-1 rounded-lg bg-[var(--bg)] p-1"
+            className="flex flex-1 items-center gap-0.5 rounded-lg bg-[var(--bg)] p-1"
           >
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === 'outline'}
               onClick={() => onTabChange('outline')}
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+              className={`flex flex-1 items-center justify-center gap-1 rounded-md px-2 py-1.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
                 activeTab === 'outline'
                   ? 'bg-[var(--surface)] text-[var(--fg)]'
                   : 'text-[var(--muted)] hover:text-[var(--fg)]'
               }`}
             >
               <List className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>Spis treści</span>
+              <span>Spis</span>
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === 'search'}
               onClick={() => onTabChange('search')}
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+              className={`flex flex-1 items-center justify-center gap-1 rounded-md px-2 py-1.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
                 activeTab === 'search'
                   ? 'bg-[var(--surface)] text-[var(--fg)]'
                   : 'text-[var(--muted)] hover:text-[var(--fg)]'
@@ -148,6 +187,22 @@ export const ReaderSidebar: React.FC<ReaderSidebarProps> = ({
             >
               <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Szukaj</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'notes'}
+              onClick={() => onTabChange('notes')}
+              className={`flex flex-1 items-center justify-center gap-1 rounded-md px-2 py-1.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                activeTab === 'notes'
+                  ? 'bg-[var(--surface)] text-[var(--fg)]'
+                  : 'text-[var(--muted)] hover:text-[var(--fg)]'
+              }`}
+            >
+              <Bookmark className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                Notatki{totalAnnotations > 0 ? ` (${totalAnnotations})` : ''}
+              </span>
             </button>
           </div>
 
@@ -162,7 +217,7 @@ export const ReaderSidebar: React.FC<ReaderSidebarProps> = ({
         </div>
 
         {/* Panel Body */}
-        {activeTab === 'outline' ? (
+        {activeTab === 'outline' && (
           <div className="flex-1 overflow-y-auto p-3" role="tabpanel" aria-label="Spis treści">
             {outline.length > 0 ? (
               <OutlineList
@@ -202,7 +257,9 @@ export const ReaderSidebar: React.FC<ReaderSidebarProps> = ({
               </div>
             )}
           </div>
-        ) : (
+        )}
+
+        {activeTab === 'search' && (
           <div className="flex flex-1 flex-col overflow-hidden" role="tabpanel" aria-label="Wyszukiwanie">
             <div className="border-b border-[var(--border)] p-3 space-y-2.5">
               <div className="relative">
@@ -318,6 +375,179 @@ export const ReaderSidebar: React.FC<ReaderSidebarProps> = ({
                   })}
                 </ul>
               )}
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'notes' && (
+          <div className="flex flex-1 flex-col overflow-hidden" role="tabpanel" aria-label="Zakładki i zakreślenia">
+            {/* Export bar */}
+            <div className="border-b border-[var(--border)] p-3 space-y-2">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={totalAnnotations === 0}
+                  onClick={onExportMarkdown}
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-[var(--accent)] px-2.5 py-1.5 text-xs font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] disabled:opacity-45 transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Eksportuj .md</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={totalAnnotations === 0}
+                  onClick={onCopyMarkdown}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 text-xs font-medium text-[var(--fg)] hover:bg-[var(--surface-hover)] disabled:opacity-45 transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Kopiuj MD</span>
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => onToggleBookmark(currentPage)}
+                className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-xs font-medium text-[var(--fg-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--fg)] transition-colors cursor-pointer"
+              >
+                <Bookmark
+                  className={`h-3.5 w-3.5 shrink-0 ${
+                    currentPageBookmarked ? 'fill-[var(--accent)] text-[var(--accent)]' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>
+                  {currentPageBookmarked
+                    ? `Usuń zakładkę ze strony ${currentPage}`
+                    : `Dodaj zakładkę na stronie ${currentPage}`}
+                </span>
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-3 space-y-5">
+              {/* Bookmarks Section */}
+              <div>
+                <h3 className="mb-2 text-xs font-semibold text-[var(--fg)]">
+                  Zakładki ({bookmarks.length})
+                </h3>
+                {bookmarks.length === 0 ? (
+                  <p className="text-xs text-[var(--muted)]">
+                    Brak zakładek. Kliknij przycisk powyżej lub naciśnij{' '}
+                    <kbd className="rounded border border-[var(--border)] px-1 py-0.5 font-mono text-[10px]">
+                      D
+                    </kbd>{' '}
+                    podczas czytania.
+                  </p>
+                ) : (
+                  <ul className="space-y-1.5" data-testid="bookmarks-list">
+                    {[...bookmarks]
+                      .sort((a, b) => a.page - b.page)
+                      .map((bm) => (
+                        <li
+                          key={bm.id}
+                          className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-2.5 space-y-1.5"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <button
+                              type="button"
+                              onClick={() => onJumpToPage(bm.page)}
+                              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent)] hover:underline cursor-pointer font-mono tabular-nums"
+                            >
+                              <Bookmark className="h-3 w-3 fill-current" aria-hidden="true" />
+                              <span>Strona {bm.page}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onRemoveBookmark(bm.id)}
+                              aria-label={`Usuń zakładkę ze strony ${bm.page}`}
+                              className="rounded p-1 text-[var(--muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--danger)] cursor-pointer"
+                            >
+                              <Trash2 className="h-3 w-3" aria-hidden="true" />
+                            </button>
+                          </div>
+                          <input
+                            type="text"
+                            value={bm.label}
+                            onChange={(e) => onUpdateBookmarkLabel(bm.id, e.target.value)}
+                            placeholder="Dodaj krótki opis zakładki…"
+                            aria-label={`Opis zakładki dla strony ${bm.page}`}
+                            className="w-full rounded border border-transparent bg-transparent px-1 py-0.5 text-xs text-[var(--fg-secondary)] placeholder:text-[var(--muted)] focus:border-[var(--border)] focus:bg-[var(--surface)] focus:outline-none"
+                          />
+                        </li>
+                      ))}
+                  </ul>
+                )}
+              </div>
+
+              {/* Highlights Section */}
+              <div className="border-t border-[var(--border)] pt-4">
+                <h3 className="mb-2 text-xs font-semibold text-[var(--fg)]">
+                  Zakreślenia ({highlights.length})
+                </h3>
+                {highlights.length === 0 ? (
+                  <p className="text-xs leading-relaxed text-[var(--muted)]">
+                    Zaznacz dowolny fragment tekstu na stronie i wybierz kolor zakreślenia z pływającego paska, aby zapisać cytat.
+                  </p>
+                ) : (
+                  <ul className="space-y-2" data-testid="highlights-list">
+                    {[...highlights]
+                      .sort((a, b) => a.page - b.page || b.createdAt - a.createdAt)
+                      .map((hl) => {
+                        const colorMeta = HIGHLIGHT_COLOR_META[hl.color];
+                        return (
+                          <li
+                            key={hl.id}
+                            className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-2.5 space-y-2"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <button
+                                type="button"
+                                onClick={() => onJumpToPage(hl.page)}
+                                className="inline-flex items-center gap-1.5 text-[11px] font-mono tabular-nums text-[var(--muted)] hover:text-[var(--accent)] cursor-pointer"
+                              >
+                                <span
+                                  className="h-2.5 w-2.5 rounded-full shrink-0"
+                                  style={{ backgroundColor: colorMeta.dotHex }}
+                                  aria-hidden="true"
+                                />
+                                <span>
+                                  Strona {hl.page} · {colorMeta.label}
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onRemoveHighlight(hl.id)}
+                                aria-label={`Usuń zakreślenie ze strony ${hl.page}`}
+                                className="rounded p-1 text-[var(--muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--danger)] cursor-pointer"
+                              >
+                                <Trash2 className="h-3 w-3" aria-hidden="true" />
+                              </button>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => onJumpToPage(hl.page)}
+                              className="block w-full text-left text-xs leading-relaxed text-[var(--fg)] line-clamp-4 cursor-pointer hover:text-[var(--accent)] transition-colors"
+                            >
+                              „{hl.text}”
+                            </button>
+
+                            <div className="flex items-center gap-1.5 pt-0.5">
+                              <Highlighter className="h-3 w-3 shrink-0 text-[var(--muted)]" aria-hidden="true" />
+                              <input
+                                type="text"
+                                value={hl.note}
+                                onChange={(e) => onUpdateHighlightNote(hl.id, e.target.value)}
+                                placeholder="Dopisz własną notatkę…"
+                                aria-label={`Notatka do zakreślenia ze strony ${hl.page}`}
+                                className="w-full rounded border border-transparent bg-transparent px-1 py-0.5 text-[11px] text-[var(--fg-secondary)] placeholder:text-[var(--muted)] focus:border-[var(--border)] focus:bg-[var(--surface)] focus:outline-none"
+                              />
+                            </div>
+                          </li>
+                        );
+                      })}
+                  </ul>
+                )}
+              </div>
             </div>
           </div>
         )}

@@ -3,6 +3,8 @@
 @theme {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-serif: "Source Serif 4", ui-serif, Georgia, Cambria, serif;
+  --font-lora: "Lora", ui-serif, Georgia, Cambria, serif;
+  --font-atkinson: "Atkinson Hyperlegible", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
@@ -188,6 +190,35 @@ mark.folio-reader-mark {
 mark.folio-reader-mark-active {
   background-color: var(--mark-active);
   outline: 1px solid var(--accent);
+}
+
+/* Saved user highlights in Reader View */
+mark.folio-hl-amber {
+  background-color: rgba(234, 179, 8, 0.28);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 2px;
+}
+
+mark.folio-hl-mint {
+  background-color: rgba(52, 211, 153, 0.26);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 2px;
+}
+
+mark.folio-hl-sky {
+  background-color: rgba(56, 189, 248, 0.28);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 2px;
+}
+
+mark.folio-hl-rose {
+  background-color: rgba(251, 113, 133, 0.28);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 2px;
 }
 
 /* ============================================================================

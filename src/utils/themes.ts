@@ -65,9 +65,15 @@ export const THEME_LIST: ThemeDefinition[] = [
 export const DEFAULT_PREFERENCES: ReaderPreferences = {
   theme: 'graphite',
   pageColorMode: 'themed',
+  pageLayout: 'single',
+  cropMargins: false,
   smartCopy: true,
   readerFont: 'serif',
   readerFontSize: 18,
   readerLineHeight: 1.75,
+  readerLetterSpacing: 0,
+  readerFontWeight: 400,
+  readerTextAlign: 'left',
+  readerParagraphSpacing: 'normal',
   readerColumnWidth: 'medium',
 };

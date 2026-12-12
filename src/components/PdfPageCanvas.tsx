@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import type { PageColorMode, ThemeId } from '../types/reader';
+import { detectContentBounds, type ContentBounds } from '../utils/annotations';
 import { pdfjsLib } from '../utils/pdfEngine';
 import { THEMES } from '../utils/themes';
 
@@ -10,6 +11,7 @@ interface PdfPageCanvasProps {
   scale: number;
   theme: ThemeId;
   pageColorMode: PageColorMode;
+  cropMargins: boolean;
   searchQuery: string;
   activeMatchIndexOnPage: number | null;
   onBecomeVisible?: (pageNumber: number) => void;
@@ -21,6 +23,7 @@ export const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
   scale,
   theme,
   pageColorMode,
+  cropMargins,
   searchQuery,
   activeMatchIndexOnPage,
   onBecomeVisible,
@@ -34,6 +37,7 @@ export const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
     width: Math.round(595 * scale),
     height: Math.round(842 * scale),
   });
+  const [cropBounds, setCropBounds] = useState<ContentBounds | null>(null);
   const [isRendered, setIsRendered] = useState(false);
 
   // Lazy load trigger when page approaches viewport
@@ -56,12 +60,12 @@ export const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
     const activeObserver = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.isIntersecting && entry.intersectionRatio >= 0.45) {
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.4) {
             onBecomeVisible?.(pageNumber);
           }
         }
       },
-      { threshold: [0.45, 0.7] }
+      { threshold: [0.4, 0.7] }
     );
     activeObserver.observe(el);
 
@@ -71,7 +75,7 @@ export const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
     };
   }, [pageNumber, onBecomeVisible]);
 
-  // Render canvas + PDF.js selectable TextLayer
+  // Render canvas + PDF.js selectable TextLayer + compute content bounding box for optional margin crop
   useEffect(() => {
     if (!isNearViewport) return;
 
@@ -98,7 +102,7 @@ export const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
         canvas.style.width = `${cssWidth}px`;
         canvas.style.height = `${cssHeight}px`;
 
-        const ctx = canvas.getContext('2d');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
         if (!ctx) return;
 
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -112,6 +116,34 @@ export const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
         });
         await renderTask.promise;
         if (cancelled) return;
+
+        // Detect tight non-white content bounds in device pixels, then convert to CSS pixels
+        try {
+          const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const rawBounds = detectContentBounds(imgData.data, canvas.width, canvas.height, {
+            padPx: Math.round(20 * dpr),
+            step: Math.max(2, Math.round(2 * dpr)),
+          });
+          if (rawBounds.cropped) {
+            const left = Math.round(rawBounds.left / dpr);
+            const top = Math.round(rawBounds.top / dpr);
+            const right = Math.min(cssWidth, Math.round(rawBounds.right / dpr));
+            const bottom = Math.min(cssHeight, Math.round(rawBounds.bottom / dpr));
+            setCropBounds({
+              left,
+              top,
+              right,
+              bottom,
+              width: Math.max(120, right - left),
+              height: Math.max(120, bottom - top),
+              cropped: true,
+            });
+          } else {
+            setCropBounds(null);
+          }
+        } catch {
+          setCropBounds(null);
+        }
 
         // Render selectable text layer aligned with canvas
         const textLayerEl = textLayerRef.current;
@@ -181,6 +213,10 @@ export const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
   }, [searchQuery, activeMatchIndexOnPage, isRendered]);
 
   const themeDef = THEMES[theme];
+  const activeCrop = cropMargins && cropBounds?.cropped ? cropBounds : null;
+
+  const outerWidth = activeCrop ? activeCrop.width : dimensions.width;
+  const outerHeight = activeCrop ? activeCrop.height : dimensions.height;
 
   const paperStyle: React.CSSProperties =
     pageColorMode === 'original'
@@ -206,11 +242,12 @@ export const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
     <div
       ref={wrapperRef}
       data-page-number={pageNumber}
+      data-cropped={activeCrop ? 'true' : 'false'}
       data-testid={`pdf-page-${pageNumber}`}
-      className="relative mx-auto scroll-mt-6 overflow-hidden rounded-lg border border-[var(--border)] shadow-sm transition-colors duration-150"
+      className="relative shrink-0 scroll-mt-6 overflow-hidden rounded-lg border border-[var(--border)] shadow-sm transition-colors duration-150"
       style={{
-        width: `${dimensions.width}px`,
-        height: `${dimensions.height}px`,
+        width: `${outerWidth}px`,
+        height: `${outerHeight}px`,
         ...paperStyle,
       }}
     >
@@ -223,17 +260,27 @@ export const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
         </div>
       )}
 
-      <canvas
-        ref={canvasRef}
-        className="block select-none"
-        style={canvasStyle}
-      />
-
+      {/* Inner full-page stage translated by crop offset so canvas + TextLayer stay 1:1 pixel aligned */}
       <div
-        ref={textLayerRef}
-        className="folio-text-layer"
-        aria-label={`Warstwa tekstu strony ${pageNumber}`}
-      />
+        className="relative"
+        style={{
+          width: `${dimensions.width}px`,
+          height: `${dimensions.height}px`,
+          transform: activeCrop ? `translate(-${activeCrop.left}px, -${activeCrop.top}px)` : undefined,
+        }}
+      >
+        <canvas
+          ref={canvasRef}
+          className="block select-none"
+          style={canvasStyle}
+        />
+
+        <div
+          ref={textLayerRef}
+          className="folio-text-layer"
+          aria-label={`Warstwa tekstu strony ${pageNumber}`}
+        />
+      </div>
     </div>
   );
 };

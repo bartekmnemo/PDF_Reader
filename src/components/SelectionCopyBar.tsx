@@ -1,23 +1,45 @@
 import React, { useEffect, useState } from 'react';
-import { Copy, Sparkles } from 'lucide-react';
+import { Copy, Highlighter, Sparkles } from 'lucide-react';
+import type { HighlightColor } from '../types/reader';
+import { HIGHLIGHT_COLORS, HIGHLIGHT_COLOR_META } from '../utils/annotations';
 import { cleanCopiedText } from '../utils/textProcessing';
 
 interface SelectionCopyBarProps {
   containerRef: React.RefObject<HTMLElement | null>;
   smartCopyEnabled: boolean;
+  fallbackPage: number;
   onCopied: (message: string) => void;
+  onAddHighlight: (payload: { page: number; text: string; color: HighlightColor }) => void;
 }
 
 interface FloatingPos {
   top: number;
   left: number;
   rawText: string;
+  page: number;
+}
+
+function findPageNumberForNode(node: Node | null, fallbackPage: number): number {
+  let current: Node | null = node;
+  while (current) {
+    if (current instanceof HTMLElement) {
+      const attr = current.getAttribute('data-page-number');
+      if (attr) {
+        const parsed = Number(attr);
+        if (Number.isFinite(parsed) && parsed >= 1) return parsed;
+      }
+    }
+    current = current.parentNode;
+  }
+  return fallbackPage;
 }
 
 export const SelectionCopyBar: React.FC<SelectionCopyBarProps> = ({
   containerRef,
   smartCopyEnabled,
+  fallbackPage,
   onCopied,
+  onAddHighlight,
 }) => {
   const [floating, setFloating] = useState<FloatingPos | null>(null);
 
@@ -48,14 +70,15 @@ export const SelectionCopyBar: React.FC<SelectionCopyBarProps> = ({
         return;
       }
 
-      const barHalfWidth = 136;
+      const barHalfWidth = 178;
       const clampedLeft = Math.min(
         window.innerWidth - barHalfWidth - 12,
         Math.max(barHalfWidth + 12, rect.left + rect.width / 2)
       );
-      const top = Math.max(68, rect.top - 48);
+      const top = Math.max(64, rect.top - 50);
+      const page = findPageNumberForNode(range.startContainer, fallbackPage);
 
-      setFloating({ top, left: clampedLeft, rawText });
+      setFloating({ top, left: clampedLeft, rawText, page });
     };
 
     const handleCopyEvent = (e: ClipboardEvent) => {
@@ -89,7 +112,7 @@ export const SelectionCopyBar: React.FC<SelectionCopyBarProps> = ({
       document.removeEventListener('copy', handleCopyEvent);
       window.removeEventListener('scroll', updateSelection, true);
     };
-  }, [containerRef, smartCopyEnabled, onCopied]);
+  }, [containerRef, smartCopyEnabled, fallbackPage, onCopied]);
 
   const copyText = async (mode: 'clean' | 'raw') => {
     if (!floating) return;
@@ -123,12 +146,25 @@ export const SelectionCopyBar: React.FC<SelectionCopyBarProps> = ({
     setFloating(null);
   };
 
+  const handleHighlight = (color: HighlightColor) => {
+    if (!floating) return;
+    const cleaned = cleanCopiedText(floating.rawText).text;
+    if (!cleaned) return;
+    onAddHighlight({
+      page: floating.page,
+      text: cleaned,
+      color,
+    });
+    window.getSelection()?.removeAllRanges();
+    setFloating(null);
+  };
+
   if (!floating) return null;
 
   return (
     <div
       role="toolbar"
-      aria-label="Opcje kopiowania zaznaczonego tekstu"
+      aria-label="Opcje kopiowania i zakreślania tekstu"
       style={{
         top: `${floating.top}px`,
         left: `${floating.left}px`,
@@ -148,11 +184,35 @@ export const SelectionCopyBar: React.FC<SelectionCopyBarProps> = ({
       <button
         type="button"
         onClick={() => copyText('raw')}
-        className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-[var(--fg-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--fg)] transition-colors whitespace-nowrap cursor-pointer"
+        className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium text-[var(--fg-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--fg)] transition-colors whitespace-nowrap cursor-pointer"
       >
         <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span>Surowy</span>
       </button>
+
+      <span className="mx-0.5 h-4 w-px bg-[var(--border)]" aria-hidden="true" />
+
+      <div className="flex items-center gap-1 px-1" role="group" aria-label="Zakreśl kolorem">
+        <Highlighter className="h-3.5 w-3.5 text-[var(--muted)] shrink-0 mr-0.5" aria-hidden="true" />
+        {HIGHLIGHT_COLORS.map((color) => {
+          const meta = HIGHLIGHT_COLOR_META[color];
+          return (
+            <button
+              key={color}
+              type="button"
+              onClick={() => handleHighlight(color)}
+              aria-label={`Zakreśl na kolor ${meta.label.toLowerCase()}`}
+              title={`Zakreśl: ${meta.label}`}
+              className="flex h-6 w-6 items-center justify-center rounded-md hover:bg-[var(--surface-hover)] transition-colors cursor-pointer"
+            >
+              <span
+                className="h-3.5 w-3.5 rounded-full border border-black/25"
+                style={{ backgroundColor: meta.dotHex }}
+              />
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 };

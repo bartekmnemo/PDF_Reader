@@ -365,7 +365,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       <footer className="border-t border-[var(--border)] py-5">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 text-xs text-[var(--muted)]">
           <span>Folio — przetwarzanie PDF w całości lokalnie w przeglądarce</span>
-          <span>Skróty w czytniku: ← / → strony · Ctrl+F szukaj · R Reader View</span>
+          <span>Skróty w czytniku: ← / → strony · Ctrl+F szukaj · R Reader · D zakładka · F skupienie</span>
         </div>
       </footer>
     </div>
