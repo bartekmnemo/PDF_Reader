@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pl" data-theme="graphite">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Folio — Prywatny Czytnik PDF</title>
+    <meta
+      name="description"
+      content="Prywatny, działający w 100% lokalnie czytnik PDF z dopracowanymi ciemnymi motywami, trybem tekstowym Reader View, inteligentnym kopiowaniem, spisem treści, wyszukiwaniem i wsparciem PWA."
+    />
+    <meta property="og:title" content="Folio — Prywatny Czytnik PDF" />
+    <meta
+      property="og:description"
+      content="Komfortowy czytnik PDF działający wyłącznie w przeglądarce: Grafit, Nord, Ciepła Noc, Sepia, Reader View i inteligentne kopiowanie."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#17191E" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Folio" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      try {
+        const raw = localStorage.getItem('folio_preferences_v1');
+        if (raw) {
+          const prefs = JSON.parse(raw);
+          if (prefs && ['graphite', 'nord', 'warm-night', 'sepia'].includes(prefs.theme)) {
+            document.documentElement.setAttribute('data-theme', prefs.theme);
+          }
+        }
+      } catch (_) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+

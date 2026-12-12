@@ -1,0 +1,229 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-serif: "Source Serif 4", ui-serif, Georgia, Cambria, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* ============================================================================
+   Folio Curated Theme Tokens (60-30-10 discipline, WCAG AA >= 4.5:1)
+   ============================================================================ */
+
+:root,
+[data-theme="graphite"] {
+  --bg: #17191e;
+  --bg-elevated: #1c1f26;
+  --surface: #1f2229;
+  --surface-hover: #272b34;
+  --border: #2d313b;
+  --border-strong: #3c4250;
+  --fg: #e3e6ee;
+  --fg-secondary: #b4bac8;
+  --muted: #8c94a6;
+  --accent: #6ea8fe;
+  --accent-hover: #8bb9fe;
+  --accent-fg: #0e1420;
+  --accent-soft: rgba(110, 168, 254, 0.14);
+  --mark-bg: rgba(250, 204, 21, 0.34);
+  --mark-active: rgba(250, 204, 21, 0.68);
+  --selection-bg: rgba(110, 168, 254, 0.32);
+  --danger: #f87171;
+  --success: #4ade80;
+  --body-tracking: 0.01em;
+  color-scheme: dark;
+}
+
+[data-theme="nord"] {
+  --bg: #2e3440;
+  --bg-elevated: #333a48;
+  --surface: #3b4252;
+  --surface-hover: #434c5e;
+  --border: #4c566a;
+  --border-strong: #5e6a82;
+  --fg: #eceff4;
+  --fg-secondary: #d8dee9;
+  --muted: #a5b1c2;
+  --accent: #88c0d0;
+  --accent-hover: #9bcdd9;
+  --accent-fg: #1d242d;
+  --accent-soft: rgba(136, 192, 208, 0.16);
+  --mark-bg: rgba(235, 203, 139, 0.36);
+  --mark-active: rgba(235, 203, 139, 0.72);
+  --selection-bg: rgba(136, 192, 208, 0.34);
+  --danger: #bf616a;
+  --success: #a3be8c;
+  --body-tracking: 0.01em;
+  color-scheme: dark;
+}
+
+[data-theme="warm-night"] {
+  --bg: #1a1715;
+  --bg-elevated: #201c19;
+  --surface: #24201c;
+  --surface-hover: #2e2924;
+  --border: #36302a;
+  --border-strong: #494139;
+  --fg: #e8dfd1;
+  --fg-secondary: #c8bdb0;
+  --muted: #9c9082;
+  --accent: #dda15e;
+  --accent-hover: #e6b377;
+  --accent-fg: #1d150c;
+  --accent-soft: rgba(221, 161, 94, 0.16);
+  --mark-bg: rgba(221, 161, 94, 0.36);
+  --mark-active: rgba(221, 161, 94, 0.72);
+  --selection-bg: rgba(221, 161, 94, 0.34);
+  --danger: #e57373;
+  --success: #81c784;
+  --body-tracking: 0.01em;
+  color-scheme: dark;
+}
+
+[data-theme="sepia"] {
+  --bg: #f4ecd8;
+  --bg-elevated: #f7f0df;
+  --surface: #eae0c8;
+  --surface-hover: #e1d5b8;
+  --border: #d5c8ac;
+  --border-strong: #beae8d;
+  --fg: #3a3025;
+  --fg-secondary: #534536;
+  --muted: #70604e;
+  --accent: #9c5a2b;
+  --accent-hover: #834920;
+  --accent-fg: #fdf9f0;
+  --accent-soft: rgba(156, 90, 43, 0.12);
+  --mark-bg: rgba(217, 155, 56, 0.34);
+  --mark-active: rgba(217, 155, 56, 0.68);
+  --selection-bg: rgba(156, 90, 43, 0.24);
+  --danger: #b91c1c;
+  --success: #15803d;
+  --body-tracking: 0em;
+  color-scheme: light;
+}
+
+html,
+body {
+  background-color: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  letter-spacing: var(--body-tracking);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  margin: 0;
+  padding: 0;
+}
+
+::selection {
+  background-color: var(--selection-bg);
+}
+
+/* ============================================================================
+   PDF.js TextLayer Alignment & Selection Styling
+   ============================================================================ */
+
+.folio-text-layer {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  z-index: 2;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.folio-text-layer :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+}
+
+.folio-text-layer span.markedContent {
+  top: 0;
+  height: 0;
+}
+
+.folio-text-layer ::selection {
+  background: var(--selection-bg);
+  color: transparent;
+}
+
+.folio-text-layer .endOfContent {
+  display: block;
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: 0;
+  cursor: default;
+  user-select: none;
+}
+
+.folio-text-layer.selecting .endOfContent {
+  top: 0;
+}
+
+.folio-text-layer .folio-pdf-highlight {
+  background-color: var(--mark-bg);
+  border-radius: 2px;
+}
+
+.folio-text-layer .folio-pdf-highlight-active {
+  background-color: var(--mark-active);
+  outline: 1px solid var(--accent);
+}
+
+/* Search highlights in Reader View */
+mark.folio-reader-mark {
+  background-color: var(--mark-bg);
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 2px;
+}
+
+mark.folio-reader-mark-active {
+  background-color: var(--mark-active);
+  outline: 1px solid var(--accent);
+}
+
+/* ============================================================================
+   Subtle Custom Scrollbars
+   ============================================================================ */
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--border-strong);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

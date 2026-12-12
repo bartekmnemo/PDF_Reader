@@ -1,0 +1,6 @@
+{
+  "name": "Folio — Prywatny Czytnik PDF",
+  "description": "Prywatny, działający w 100% lokalnie czytnik PDF z dopracowanymi ciemnymi motywami, trybem tekstowym Reader View, inteligentnym kopiowaniem, spisem treści, wyszukiwaniem i wsparciem PWA.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
